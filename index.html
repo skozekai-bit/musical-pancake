@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Universal Studio: Full-Stack Artist Sync</title>
+    <script src="https://cdn.jsdelivr.net/npm/soundfont-player@0.12.0/dist/soundfont-player.min.js"></script>
+    <style>
+        :root { --pro-gold: #ffcc00; --studio-blue: #007bff; --bg: #050505; }
+        body { background: var(--bg); color: #e0e0e0; font-family: 'Segoe UI', sans-serif; margin: 0; }
+        
+        /* Studio Header */
+        .top-nav { background: #111; padding: 15px 40px; display: flex; justify-content: space-between; border-bottom: 2px solid #222; align-items: center; }
+        .cloud-status { font-size: 10px; color: var(--pro-gold); letter-spacing: 1px; text-transform: uppercase; }
+        
+        /* The Rack */
+        .rack { background: #1a1a1a; padding: 20px; display: flex; gap: 25px; border-bottom: 5px solid #000; box-shadow: inset 0 0 20px #000; }
+        .unit { background: #222; border: 1px solid #333; padding: 15px; border-radius: 4px; display: flex; flex-direction: column; gap: 10px; }
+        .unit h4 { margin: 0; font-size: 11px; color: #888; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        
+        /* Search Input */
+        .artist-search { background: #000; border: 1px solid var(--pro-gold); color: var(--pro-gold); padding: 10px; border-radius: 4px; width: 250px; font-weight: bold; }
+        
+        /* Keys */
+        .stage { height: 60vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, #1a1a1a 0%, #050505 100%); }
+        .piano { display: flex; background: #000; padding: 15px; border-radius: 10px; border: 4px solid #333; }
+        .key { width: 50px; height: 200px; background: white; border-radius: 0 0 5px 5px; cursor: pointer; position: relative; margin: 2px; transition: 0.1s; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; color: #000; font-weight: bold; }
+        .key.black { width: 34px; height: 120px; background: #222; color: white; margin-left: -17px; margin-right: -17px; z-index: 2; }
+        .key.active { background: var(--pro-gold) !important; transform: scaleY(0.98); }
+        .chord-indicator { position: absolute; top: 10px; font-size: 9px; color: var(--studio-blue); width: 100%; text-align: center; }
+
+        /* Chord Picker Menu */
+        #chordPicker { position: absolute; background: #222; border: 2px solid var(--pro-gold); padding: 10px; display: none; z-index: 1000; border-radius: 5px; grid-template-columns: 1fr 1fr; gap: 10px; }
+        #chordPicker button { background: #333; color: white; border: 1px solid #444; padding: 5px 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="top-nav">
+    <div class="cloud-status" id="cloud-log">● CLOUD SYNC: IDLE</div>
+    <input type="text" id="search" class="artist-search" placeholder="SYNC ARTIST (e.g. Jimi Hendrix)" oninput="gearSync()">
+    <div style="font-size: 12px;">INSTRUMENT: <span id="currentInst" style="color:var(--pro-gold)">-</span></div>
+</div>
+
+<div class="rack">
+    <div class="unit">
+        <h4>SIGNAL GAIN</h4>
+        <div id="pedal-dist" style="width: 20px; height: 20px; border-radius: 50%; background: #300; border: 2px solid #500;"></div>
+    </div>
+    <div class="unit">
+        <h4>INSTRUMENT ENGINE</h4>
+        <select id="instSelect" onchange="loadInst()" style="background:#000; color:#fff;">
+            <option value="electric_guitar_clean">Electric Guitar</option>
+            <option value="electric_bass_finger">Electric Bass</option>
+            <option value="acoustic_guitar_nylon">Acoustic Guitar</option>
+        </select>
+    </div>
+</div>
+
+<div class="stage">
+    <div id="piano" class="piano"></div>
+</div>
+
+<div id="chordPicker"></div>
+
+<script>
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const filter = ctx.createBiquadFilter();
+    const drive = ctx.createWaveShaper();
+    filter.connect(ctx.destination);
+    drive.connect(filter);
+
+    let instrument = null;
+    let holdTimer;
+    let activeKey = null;
+
+    const chords = {
+        maj: [0, 4, 7, 12], min: [0, 3, 7, 12],
+        dom7: [0, 4, 7, 10], maj7: [0, 4, 7, 11]
+    };
+
+    // Realistic Pro Gear Sync Logic
+    async function gearSync() {
+        const query = document.getElementById('search').value.toLowerCase();
+        const log = document.getElementById('cloud-log');
+        const pedal = document.getElementById('pedal-dist');
+
+        if(query.length < 3) return;
+
+        log.innerText = `● SEARCHING GEAR CLOUD FOR ${query.toUpperCase()}...`;
+        
+        // Simulating the Java API response
+        setTimeout(() => {
+            if(query.includes('nirvana')) {
+                log.innerText = "● SYNCED: KURT COBAIN SIGNAL CHAIN LOADED";
+                pedal.style.background = '#f00'; 
+                setDistortion(30);
+                filter.frequency.value = 6000;
+            } else if(query.includes('floyd')) {
+                log.innerText = "● SYNCED: DAVID GILMOUR ECHO SYSTEM LOADED";
+                pedal.style.background = '#007bff';
+                setDistortion(5);
+                filter.frequency.value = 2500;
+            }
+        }, 300);
+    }
+
+    function setDistortion(amount) {
+        let k = amount, n_samples = 44100, curve = new Float32Array(n_samples);
+        for (let i=0 ; i < n_samples; ++i ) {
+            let x = i * 2 / n_samples - 1;
+            curve[i] = (3 + k) * x * 20 * (Math.PI / 180) / (Math.PI + k * Math.abs(x));
+        }
+        drive.curve = curve;
+    }
+
+    // Piano Construction with Long-Press Customization
+    const piano = document.getElementById('piano');
+    const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    
+    for(let i=0; i<24; i++) {
+        const name = notes[i%12];
+        const key = document.createElement('div');
+        key.className = `key ${name.includes('#') ? 'black' : ''}`;
+        key.innerHTML = `<div class="chord-indicator">${name} MAJ</div>${name}`;
+        key.dataset.type = 'maj';
+        
+        key.onmousedown = (e) => {
+            activeKey = key;
+            holdTimer = setTimeout(() => openPicker(e), 500);
+            playChord(i + 48, key);
+        };
+        key.onmouseup = () => clearTimeout(holdTimer);
+        piano.appendChild(key);
+    }
+
+    function openPicker(e) {
+        const picker = document.getElementById('chordPicker');
+        picker.style.display = 'grid';
+        picker.style.left = e.clientX + 'px';
+        picker.style.top = e.clientY + 'px';
+        picker.innerHTML = '';
+        Object.keys(chords).forEach(type => {
+            const b = document.createElement('button');
+            b.innerText = type.toUpperCase();
+            b.onclick = () => {
+                activeKey.dataset.type = type;
+                activeKey.querySelector('.chord-indicator').innerText = `${activeKey.innerText} ${type.toUpperCase()}`;
+                picker.style.display = 'none';
+            };
+            picker.appendChild(b);
+        });
+    }
+
+    async function loadInst() {
+        const name = document.getElementById('instSelect').value;
+        instrument = await Soundfont.instrument(ctx, name);
+        document.getElementById('currentInst').innerText = name.toUpperCase().replace(/_/g, ' ');
+    }
+
+    function playChord(midi, el) {
+        if(!instrument) return;
+        if(ctx.state === 'suspended') ctx.resume();
+        el.classList.add('active');
+        setTimeout(() => el.classList.remove('active'), 200);
+
+        const type = el.dataset.type;
+        chords[type].forEach((interval, i) => {
+            const strum = i * 0.05; // Guitar string-by-string effect
+            instrument.play(midi + interval, ctx.currentTime + strum, { gain: 0.7, duration: 2 }).connect(drive);
+        });
+    }
+
+    window.onclick = (e) => { if(!e.target.closest('.key')) document.getElementById('chordPicker').style.display='none'; };
+    loadInst();
+</script>
+</body>
+</html>
+
